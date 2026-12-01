@@ -1811,11 +1811,9 @@ void GuiApplication::ResetSettingsUi(bool gallery_window) {
   main->set_auto_virtual_display_available(true);
   main->set_auto_virtual_display(config_center_->IsAutoVirtualDisplay());
 #endif
-#ifdef _WIN32
-  main->set_swap_macos_ctrl_cmd_available(true);
+  main->set_swap_macos_ctrl_cmd_available(MacosModifierSwap::kSupported);
   main->set_swap_macos_ctrl_cmd(config_center_->IsSwapMacosCtrlCmd());
   main->invoke_sync_swap_macos_ctrl_cmd(main->get_swap_macos_ctrl_cmd());
-#endif
 #if defined(_WIN32) || defined(__APPLE__)
   main->set_privacy_black_screen_available(true);
   main->set_privacy_black_screen(config_center_->IsPrivacyBlackScreen());
@@ -2481,7 +2479,6 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
   });
 }
 
-#ifdef _WIN32
 void GuiApplication::SyncMacosModifierSwapSetting() {
   const bool saved = config_center_->IsSwapMacosCtrlCmd();
   for (const auto& main : {ui_->main, ui_->wall})
@@ -2489,7 +2486,6 @@ void GuiApplication::SyncMacosModifierSwapSetting() {
   for (auto& [_, view] : ui_->streams)
     view.window->set_swap_macos_ctrl_cmd(saved);
 }
-#endif
 
 void GuiApplication::BindStreamCallbacks(StreamView& view) {
   auto& stream = view.window;
@@ -2526,7 +2522,6 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
     }
     if (mouse != old_mouse) ResetPointerMotion();
   });
-#ifdef _WIN32
   stream->set_swap_macos_ctrl_cmd(config_center_->IsSwapMacosCtrlCmd());
   stream->on_save_swap_macos_ctrl_cmd([this, &view](bool enabled) {
     auto& window = view.window;
@@ -2541,7 +2536,6 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
     window->set_sensitivity_error("");
     SyncMacosModifierSwapSetting();
   });
-#endif
   stream->on_dismiss_remote_update([&view] {
     std::lock_guard lock(view.session->remote_version_mutex_);
     view.session->remote_update_dismissed_ = true;
@@ -4331,9 +4325,8 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
   }
   stream->set_remote_update_visible(remote_update_available);
   stream->set_secure_attention_supported(remote_platform == HostPlatform::Windows);
-#ifdef _WIN32
-  stream->set_swap_macos_ctrl_cmd_visible(remote_platform == HostPlatform::MacOS);
-#endif
+  stream->set_swap_macos_ctrl_cmd_visible(
+      MacosModifierSwap::kSupported && remote_platform == HostPlatform::MacOS);
   stream->set_service_warning(UiText(
       status == MiniRtcConnectionStatus::MiniRtcConnectionConnected &&
               remote_platform == HostPlatform::Windows &&
@@ -5359,7 +5352,6 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
     return false;
   }
 #endif
-#ifdef _WIN32
   if (main->get_swap_macos_ctrl_cmd_edited() &&
       config_center_->SetSwapMacosCtrlCmd(main->get_swap_macos_ctrl_cmd()) != 0) {
     if (wall_changed) previous_wall.Save(shared_wall_path);
@@ -5368,7 +5360,6 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
     return false;
   }
   SyncMacosModifierSwapSetting();
-#endif
   if (main->get_privacy_black_screen_available() &&
       config_center_->SetPrivacyBlackScreen(main->get_privacy_black_screen()) != 0) {
     if (wall_changed) previous_wall.Save(shared_wall_path);
